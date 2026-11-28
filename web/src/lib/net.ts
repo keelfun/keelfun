@@ -7,7 +7,7 @@ export const NETS: Record<Net, NetInfo> = {
   base: { id: "base", label: "Base", gt: "base", ds: "base", relay: 8453, explorer: "https://basescan.org", explorerName: "Basescan", logo: "https://icons.llamao.fi/icons/chains/rsz_base.jpg", gas: "ETH" },
   eth: { id: "eth", label: "Ethereum", gt: "eth", ds: "ethereum", relay: 1, explorer: "https://etherscan.io", explorerName: "Etherscan", logo: "https://icons.llamao.fi/icons/chains/rsz_ethereum.jpg", gas: "ETH" },
   solana: { id: "solana", label: "Solana", gt: "solana", ds: "solana", relay: 792703809, explorer: "https://solscan.io", explorerName: "Solscan", logo: "https://icons.llamao.fi/icons/chains/rsz_solana.jpg", gas: "SOL" },
-  elysium: { id: "elysium", label: "Elysium", gt: "elysium", ds: "elysium", relay: 99901, explorer: "https://elysium.kinetiq.xyz/explorer", explorerName: "Elysium Explorer", logo: "https://icons.llamao.fi/icons/chains/rsz_elysium.jpg", gas: "HYPE" },
+  elysium: { id: "elysium", label: "Elysium", gt: "elysium", ds: "elysium", relay: 99901, explorer: "https://elysium.kinetiq.xyz/explorer", explorerName: "Elysium Explorer", logo: "/chains/elysium.png", gas: "HYPE" },
 };
 export const NET_LIST = Object.values(NETS);
 const KEY = "keel-net";

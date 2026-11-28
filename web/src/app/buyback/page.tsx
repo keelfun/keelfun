@@ -1,6 +1,5 @@
 "use client";
 import { Em, Faq, Num, PageHero } from "@/components/PageHero";
-import { KeelCA } from "@/components/Official";
 import { useStats } from "@/lib/api";
 import { BRAND, FEE_TIERS } from "@/lib/config";
 import { fmtEth, fmtValue } from "@/lib/format";
@@ -35,7 +34,6 @@ export default function BuybackPage() {
         <p className="mt-2 max-w-xl text-sm text-muted">
           $KEEL is live on Base. The automatic buyback hasn&apos;t started yet; until it does, its share of every platform fee is set aside for it.
         </p>
-        <KeelCA short className="mt-4" />
         <div className="mt-6 h-1.5 w-full rounded-full bg-line"><div className="h-full w-0 rounded-full bg-accent" /></div>
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
           <Stat k="1 · Automatic buyback" v={eth(set)} sub={`${SHARE}% of platform fees, set aside so far`} />
