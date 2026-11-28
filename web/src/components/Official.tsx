@@ -7,7 +7,7 @@ import { useState } from "react";
 export const KEEL_CA = "0x2a2791927af5877723be6026e6fb0966d3df0147";
 
 export const OFFICIAL = new Set(
-  (process.env.NEXT_PUBLIC_OFFICIAL_TOKENS || KEEL_CA).toLowerCase().split(",").map((s) => s.trim()),
+  (process.env.NEXT_PUBLIC_OFFICIAL_TOKENS || "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean),
 );
 export const isOfficial = (a?: string | null) => !!a && OFFICIAL.has(a.toLowerCase());
 
