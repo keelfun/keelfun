@@ -1,17 +1,18 @@
 "use client";
 import { useEffect, useState } from "react";
 
-export type Net = "base" | "eth" | "solana";
-export type NetInfo = { id: Net; label: string; gt: string; ds: string; relay: number; explorer: string; explorerName: string; logo: string };
+export type Net = "base" | "eth" | "solana" | "elysium";
+export type NetInfo = { id: Net; label: string; gt: string; ds: string; relay: number; explorer: string; explorerName: string; logo: string; gas: string };
 export const NETS: Record<Net, NetInfo> = {
-  base: { id: "base", label: "Base", gt: "base", ds: "base", relay: 8453, explorer: "https://basescan.org", explorerName: "Basescan", logo: "https://icons.llamao.fi/icons/chains/rsz_base.jpg" },
-  eth: { id: "eth", label: "Ethereum", gt: "eth", ds: "ethereum", relay: 1, explorer: "https://etherscan.io", explorerName: "Etherscan", logo: "https://icons.llamao.fi/icons/chains/rsz_ethereum.jpg" },
-  solana: { id: "solana", label: "Solana", gt: "solana", ds: "solana", relay: 792703809, explorer: "https://solscan.io", explorerName: "Solscan", logo: "https://icons.llamao.fi/icons/chains/rsz_solana.jpg" },
+  base: { id: "base", label: "Base", gt: "base", ds: "base", relay: 8453, explorer: "https://basescan.org", explorerName: "Basescan", logo: "https://icons.llamao.fi/icons/chains/rsz_base.jpg", gas: "ETH" },
+  eth: { id: "eth", label: "Ethereum", gt: "eth", ds: "ethereum", relay: 1, explorer: "https://etherscan.io", explorerName: "Etherscan", logo: "https://icons.llamao.fi/icons/chains/rsz_ethereum.jpg", gas: "ETH" },
+  solana: { id: "solana", label: "Solana", gt: "solana", ds: "solana", relay: 792703809, explorer: "https://solscan.io", explorerName: "Solscan", logo: "https://icons.llamao.fi/icons/chains/rsz_solana.jpg", gas: "SOL" },
+  elysium: { id: "elysium", label: "Elysium", gt: "elysium", ds: "elysium", relay: 99901, explorer: "https://elysium.kinetiq.xyz/explorer", explorerName: "Elysium Explorer", logo: "https://icons.llamao.fi/icons/chains/rsz_elysium.jpg", gas: "HYPE" },
 };
 export const NET_LIST = Object.values(NETS);
 const KEY = "keel-net";
 const EVT = "keel-net";
-const isNet = (v: unknown): v is Net => v === "base" || v === "eth" || v === "solana";
+const isNet = (v: unknown): v is Net => typeof v === "string" && v in NETS;
 const terminal = () => typeof location !== "undefined" && (location.hostname.startsWith("terminal.") || location.hostname === "localhost");
 
 /** Network the terminal is browsing. The main site and launchpad are always Base. */
@@ -43,6 +44,9 @@ export function useNet(): Net {
   }, []);
   return n;
 }
+
+/** EVM chain id of a terminal network (0 for Solana). */
+export const evmChainId = (n: Net) => (n === "solana" ? 0 : NETS[n].relay);
 
 /** Solana addresses are case-sensitive; EVM ones are compared lowercased. */
 export const normAddr = (a: string) => (/^0x/i.test(a) ? a.toLowerCase() : a);

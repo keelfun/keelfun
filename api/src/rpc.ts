@@ -34,12 +34,19 @@ export class Rpc {
 
   private async batchOn<T>(url: string, calls: { method: string; params: unknown[] }[]): Promise<T[]> {
     const body = calls.map((c) => ({ jsonrpc: "2.0", id: ++this.id, method: c.method, params: c.params }));
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(15_000),
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body.length === 1 ? body[0] : body),
-    });
+    const send = () =>
+      fetch(url, {
+        signal: AbortSignal.timeout(15_000),
+        method: "POST",
+        headers: { "content-type": "application/json", "user-agent": "keel-indexer" },
+        body: JSON.stringify(body.length === 1 ? body[0] : body),
+      });
+    let res = await send();
+    // Single-endpoint chains (Elysium) rate-limit bursts: back off instead of failing the sync.
+    for (let n = 1; res.status === 429 && this.urls.length === 1 && n <= 4; n++) {
+      await new Promise((r) => setTimeout(r, 1000 * n));
+      res = await send();
+    }
     if (!res.ok) throw new Error(`rpc http ${res.status}`);
     const raw = (await res.json()) as unknown;
     const json = (Array.isArray(raw) ? raw : [raw]) as { id: number; result?: T; error?: { message: string } }[];

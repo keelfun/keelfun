@@ -12,6 +12,15 @@ export const base = defineChain({
   contracts: { multicall3: { address: "0xcA11bde05977b3631167028862bE2a173976CA11", blockCreated: 5022 } },
 });
 
+export const elysium = defineChain({
+  id: 99901,
+  name: "Elysium",
+  nativeCurrency: { name: "HYPE", symbol: "HYPE", decimals: 18 },
+  rpcUrls: { default: { http: ["https://rpc.elysium.kinetiq.xyz"] } },
+  blockExplorers: { default: { name: "Elysium Explorer", url: "https://elysium.kinetiq.xyz/explorer" } },
+  contracts: { multicall3: { address: "0xcA11bde05977b3631167028862bE2a173976CA11" } },
+});
+
 export const baseSepolia = defineChain({
   id: 84532,
   name: "Base Sepolia",
@@ -76,6 +85,14 @@ export const PAIRS: PairInfo[] = [
   { address: "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf", symbol: "cbBTC", name: "Coinbase Wrapped BTC", decimals: 8, tick: 466_200, logo: "https://coin-images.coingecko.com/coins/images/40143/large/cbbtc.webp", presets: ["0.0001", "0.0005", "0.001", "0.005"] },
   ...STOCK_PAIRS,
 ];
+/** Elysium launchpad: same contracts, paired with native HYPE (~$3.3k opening cap at HYPE ≈ $63). */
+export const HYPE_PAIR: PairInfo = { address: zero as Address, symbol: "HYPE", name: "Hyperliquid", decimals: 18, tick: 167_600, logo: "https://coin-images.coingecko.com/coins/images/50882/large/hyperliquid.jpg", presets: ["0.1", "0.5", "1", "5"] };
+export const ELYSIUM_LAUNCH = {
+  factory: (process.env.NEXT_PUBLIC_ELYSIUM_FACTORY || "0x736dE2DbC4468F8224c63a11355980fB33949387") as Address,
+  hook: (process.env.NEXT_PUBLIC_ELYSIUM_HOOK || "0x8757BDA5782b3E4B3d7AFb9287E920801758a8cc") as Address,
+  router: (process.env.NEXT_PUBLIC_ELYSIUM_ROUTER || "0x7c3Afc67Ce06C2bBFEfB580243F6aD01948C0473") as Address,
+  api: (process.env.NEXT_PUBLIC_ELYSIUM_API_URL || "https://api-elysium.keelfun.app").replace(/\/$/, ""),
+};
 export function pairInfo(address?: string | null): PairInfo {
   return PAIRS.find((p) => p.address.toLowerCase() === (address ?? zero).toLowerCase()) ?? PAIRS[0];
 }

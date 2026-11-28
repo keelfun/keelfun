@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
-import { createPublicClient, createWalletClient, fallback, http, type Hex } from "viem";
+import { createPublicClient, createWalletClient, fallback, http, type Account, type Chain, type Hex, type PublicClient, type Transport, type WalletClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { chain, RPC_URL } from "./config";
+import { chain, elysium, RPC_URL } from "./config";
+import type { Net } from "./net";
 import { BASE_RPCS } from "./wagmi";
 import { mainnet } from "viem/chains";
 
@@ -180,11 +181,14 @@ export const vaultTransport = () => fallback([...BASE_RPCS.map((u) => http(u)), 
 export const vaultPublic = () => createPublicClient({ chain, transport: vaultTransport() });
 const ETH_RPCS = ["https://ethereum-rpc.publicnode.com", "https://eth.llamarpc.com", "https://eth.drpc.org"];
 const ethTransport = () => fallback(ETH_RPCS.map((u) => http(u)));
-/** Ethereum mainnet clients for terminal trades on ETH; trading wallets use the same address on every EVM chain. */
-export const ethPublic = () => createPublicClient({ chain: mainnet, transport: ethTransport() });
-export function ethClient(w: VaultWallet) {
+const remoteChain = (n: Net) => (n === "elysium" ? elysium : mainnet);
+const remoteTransport = (n: Net) => (n === "elysium" ? fallback([http(elysium.rpcUrls.default.http[0])]) : ethTransport());
+/** Clients for terminal trades on another EVM network; trading wallets use the same address on every EVM chain. */
+export const netPublic = (n: Net): PublicClient => (n === "base" ? vaultPublic() : createPublicClient({ chain: remoteChain(n), transport: remoteTransport(n) })) as PublicClient;
+export function netClient(w: VaultWallet, n: Net): WalletClient<Transport, Chain, Account> {
+  if (n === "base") return vaultClient(w);
   touch();
-  return createWalletClient({ account: privateKeyToAccount(w.pk), chain: mainnet, transport: ethTransport() });
+  return createWalletClient({ account: privateKeyToAccount(w.pk), chain: remoteChain(n), transport: remoteTransport(n) });
 }
 export function vaultClient(w: VaultWallet) {
   touch();

@@ -13,7 +13,7 @@ import type { BasePool } from "@/lib/basePools";
 import { ADDR, chain } from "@/lib/config";
 import { fmtCompact } from "@/lib/format";
 import { errMsg, useConfirm, useEnsureWallet } from "@/lib/tx";
-import { ethClient, ethPublic, useVault, vaultActions, vaultClient, vaultPlan, vaultPublic, vaultSellWallets, type TokenMeta } from "@/lib/vault";
+import { netClient, netPublic, useVault, vaultActions, vaultClient, vaultPlan, vaultPublic, vaultSellWallets, type TokenMeta } from "@/lib/vault";
 import { vaultSell } from "@/lib/vaultHoldings";
 
 export type Preset = { amount: string; slippage: number };
@@ -238,7 +238,7 @@ export const baseMeta = (t: BasePool["token"]): TokenMeta => ({ address: t.addre
 async function heldBy(meta: TokenMeta, net: Net = "base") {
   const ws = vaultSellWallets(load().active);
   if (!ws.length) return [];
-  const bals = await (net === "eth" ? ethPublic() : vaultPublic()).multicall({
+  const bals = await netPublic(net).multicall({
     contracts: ws.map((w) => ({ address: meta.address, abi: erc20Abi, functionName: "balanceOf", args: [w.address] }) as const),
     allowFailure: true,
   });
@@ -261,21 +261,21 @@ export function useQuickSell(net: Net = "base") {
     if (!vaultSellWallets(0).length) throw new Error("Unlock your trading wallets to quick sell");
     const held = await heldBy(meta, net);
     if (!held.length) throw new Error(`No ${meta.symbol} in your trading wallets`);
-    if (net === "eth") {
-      await Promise.all(held.map(({ w, raw }) => ethSell(w, meta, pct >= 100 ? raw : (raw * BigInt(pct)) / 100n)));
+    if (net !== "base") {
+      await Promise.all(held.map(({ w, raw }) => remoteSell(w, meta, pct >= 100 ? raw : (raw * BigInt(pct)) / 100n, net)));
       return;
     }
     await Promise.all(held.map(({ w, raw }) => vaultSell(w, { meta, raw, amount: 0, usd: 0 }, pct, slip)));
   };
 }
 
-/** Sells an Ethereum mainnet token from a trading wallet back to ETH on Base. Gas is paid in mainnet ETH. */
-async function ethSell(w: Parameters<typeof ethClient>[0], meta: TokenMeta, raw: bigint) {
+/** Sells a token on another EVM network from a trading wallet back to ETH on Base. Gas is paid in that network's native coin. */
+async function remoteSell(w: Parameters<typeof netClient>[0], meta: TokenMeta, raw: bigint, net: Net) {
   if (raw === 0n) throw new Error("Nothing to sell");
-  const pub = ethPublic();
-  if ((await pub.getBalance({ address: w.address })) === 0n) throw new Error(`${w.name} needs a little ETH on Ethereum for gas`);
-  const q = await getQuote(w.address, { address: meta.address, symbol: meta.symbol, name: meta.name, decimals: meta.decimals }, ETH, raw.toString(), undefined, { origin: 1, dest: chain.id });
-  const c = ethClient(w);
+  const pub = netPublic(net);
+  if ((await pub.getBalance({ address: w.address })) === 0n) throw new Error(`${w.name} needs a little ${NETS[net].gas} on ${NETS[net].label} for gas`);
+  const q = await getQuote(w.address, { address: meta.address, symbol: meta.symbol, name: meta.name, decimals: meta.decimals }, ETH, raw.toString(), undefined, { origin: NETS[net].relay, dest: chain.id });
+  const c = netClient(w, net);
   for (const s of q.steps) {
     if (s.kind !== "transaction") continue;
     for (const it of s.items) {

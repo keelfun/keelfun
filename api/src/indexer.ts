@@ -324,7 +324,7 @@ export class Indexer extends DurableObject<Env> {
       return r.json();
     };
     try {
-      for (const [sym, key] of [["ETH", "eth_usd"], ["BTC", "btc_usd"]] as const) {
+      for (const [sym, key] of [[this.env.NATIVE_SYMBOL || "ETH", "eth_usd"], ["BTC", "btc_usd"]] as const) {
         const j = (await get(`https://api.coinbase.com/v2/prices/${sym}-USD/spot`)) as { data?: { amount?: string } };
         const v = Number(j.data?.amount);
         if (v > 0) this.setMeta(key, String(v));
@@ -333,6 +333,7 @@ export class Indexer extends DurableObject<Env> {
     } catch (e) {
       console.error("eth price", e);
     }
+    if ((this.env.NATIVE_SYMBOL || "ETH") !== "ETH") return;
     const stocks = Object.keys(PAIRS).filter((a) => !["ETH", "USDC", "cbBTC"].includes(PAIRS[a].symbol));
     for (let i = 0; i < stocks.length; i += 30) {
       try {

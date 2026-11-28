@@ -12,6 +12,7 @@ export interface Env {
   LOG_SPAN?: string;
   START_TICK: string;
   POOL_MANAGER?: string;
+  NATIVE_SYMBOL?: string;
 }
 
 const CORS: Record<string, string> = {

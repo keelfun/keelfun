@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "keel-api-elysium",
+  "main": "src/index.ts",
+  "account_id": "bc6c2a61a3e242fd07bef2a7dc1ec916",
+  "routes": [{ "pattern": "api-elysium.keelfun.app", "custom_domain": true }],
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [{ "name": "INDEXER", "class_name": "Indexer" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Indexer"] }],
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true },
+  "vars": {
+    "RPC_URL": "https://elysium-rpc.publicnode.com,https://elysium.drpc.org,https://rpc.elysium.kinetiq.xyz",
+    "LOG_SPAN": "2000",
+    "CHAIN_ID": "99901",
+    "FACTORY": "0x736dE2DbC4468F8224c63a11355980fB33949387",
+    "HOOK": "0x8757BDA5782b3E4B3d7AFb9287E920801758a8cc",
+    "POOL_MANAGER": "0xe2e105d3f7209a9da11f83ccf3e7398a753823f1",
+    "START_BLOCK": "12218480",
+    "START_TICK": "167600",
+    "NATIVE_SYMBOL": "HYPE"
+  }
+}

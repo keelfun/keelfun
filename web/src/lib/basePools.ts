@@ -151,7 +151,10 @@ async function dsList(kind: string, net: Net): Promise<GtList> {
 export async function fetchBasePools(kind: string, q = "", duration = "1h", net: Net = "base"): Promise<BasePool[]> {
   const g = NETS[net].gt;
   const path = q ? `/search/pools?query=${encodeURIComponent(q)}&network=${g}&include=base_token,dex` : `${PATHS[kind](g)}${kind === "trending" ? `&duration=${duration}` : ""}`;
-  return normalize(await gt<GtList>(path, q ? async () => dsToGt((await ds<{ pairs?: DsPair[] }>(`/latest/dex/search?q=${encodeURIComponent(q)}`)).pairs ?? [], net) : () => dsList(kind, net)), net);
+  const list = normalize(await gt<GtList>(path, q ? async () => dsToGt((await ds<{ pairs?: DsPair[] }>(`/latest/dex/search?q=${encodeURIComponent(q)}`)).pairs ?? [], net) : () => dsList(kind, net)), net);
+  if (list.length || q || kind === "new" || net === "base") return list;
+  const fresh = await fetchBasePools("new", "", duration, net);
+  return fresh.sort((a, b) => (kind === "top" ? b.vol24 - a.vol24 : b.buys + b.sells - (a.buys + a.sells)));
 }
 
 function normalize(j: GtList, net: Net = "base"): BasePool[] {

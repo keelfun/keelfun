@@ -7,7 +7,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useAccount, useBalance, usePublicClient, useWriteContract } from "wagmi";
 import { launchFactoryAbi } from "@/lib/abis";
 import { api, saveMetadata, uploadImage, type Stats } from "@/lib/api";
-import { ADDR, chain, DEPLOYED, launchCap, PAIRS, platformBpsFor, SUPPLY_TIERS } from "@/lib/config";
+import { ADDR, chain, DEPLOYED, elysium, ELYSIUM_LAUNCH, HYPE_PAIR, launchCap, PAIRS, platformBpsFor, SUPPLY_TIERS } from "@/lib/config";
+import { NETS } from "@/lib/net";
 import { fmtEth, fmtPrice, fmtUsd } from "@/lib/format";
 import { PairLogo, PairPicker, shortName } from "@/components/PairPicker";
 import { errMsg, useConfirm, useEnsureWallet } from "@/lib/tx";
@@ -83,7 +84,12 @@ type Split = { address: string; pct: string };
 export default function LaunchPage() {
   const router = useRouter();
   const { address } = useAccount();
-  const { data: bal } = useBalance({ address, chainId: chain.id });
+  const [lnet, setLnet] = useState<"base" | "elysium">("base");
+  const ely = lnet === "elysium";
+  const lchain = ely ? elysium : chain;
+  const factory = ely ? ELYSIUM_LAUNCH.factory : ADDR.factory;
+  const pairs = ely ? [HYPE_PAIR] : PAIRS;
+  const { data: bal } = useBalance({ address, chainId: lchain.id });
   const ensureWallet = useEnsureWallet();
   const confirm = useConfirm();
   const { writeContractAsync } = useWriteContract();
@@ -112,10 +118,10 @@ export default function LaunchPage() {
   const [buy, setBuy] = useState("");
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const client = usePublicClient({ chainId: chain.id });
+  const client = usePublicClient({ chainId: lchain.id });
 
-  const pair = PAIRS[pairIdx];
-  const native = pair.symbol === "ETH";
+  const pair = pairs[pairIdx] ?? pairs[0];
+  const native = pair.address === HYPE_PAIR.address;
   const allocTotal = alloc.creator + alloc.holders + alloc.burn;
   const buyAmt = Number(buy || 0);
   const splitTotal = splits.reduce((a, s) => a + Number(s.pct || 0), 0);
@@ -135,6 +141,20 @@ export default function LaunchPage() {
   function setShare(k: keyof typeof alloc, v: number) {
     setAlloc((a) => ({ ...a, [k]: Math.max(0, Math.min(100, Math.round(v))) }));
   }
+
+  function pickNet(n: "base" | "elysium") {
+    setLnet(n);
+    setPairIdx(0);
+    setBuy("");
+    const u = new URL(location.href);
+    if (n === "base") u.searchParams.delete("net");
+    else u.searchParams.set("net", n);
+    history.replaceState(null, "", u);
+  }
+
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("net") === "elysium") setLnet("elysium");
+  }, []);
 
   useEffect(() => {
     const id = new URLSearchParams(location.search).get("s");
@@ -176,7 +196,7 @@ export default function LaunchPage() {
     for (let i = 0; ; i++) {
       const salt = toHex(start + BigInt(i), { size: 32 });
       const s = keccak256(encodeAbiParameters([{ type: "address" }, { type: "bytes32" }], [account, salt]));
-      const addr = getContractAddress({ opcode: "CREATE2", from: ADDR.factory, salt: s, bytecodeHash: initHash });
+      const addr = getContractAddress({ opcode: "CREATE2", from: factory, salt: s, bytecodeHash: initHash });
       if (BigInt(addr) > pairN && (!want || addr.toLowerCase().endsWith(want))) return salt;
       if (i % 2000 === 1999) {
         setStep(`Finding your address… ${(i + 1).toLocaleString()} tries`);
@@ -191,7 +211,7 @@ export default function LaunchPage() {
     setError(null);
     try {
       setStep("Connecting wallet…");
-      const account = await ensureWallet();
+      const account = await ensureWallet(lchain.id);
       let image = imageUrl;
       if (file) {
         setStep("Uploading image…");
@@ -209,23 +229,23 @@ export default function LaunchPage() {
       if (alloc.creator > 0 && split) bps[bps.length - 1] += 10_000 - bps.reduce((a, b) => a + b, 0);
       const devBuy = buy ? parseUnits(buy, pair.decimals) : 0n;
       if (!native && devBuy > 0n) {
-        const allowance = await client.readContract({ address: pair.address, abi: erc20Abi, functionName: "allowance", args: [account, ADDR.factory] });
+        const allowance = await client.readContract({ address: pair.address, abi: erc20Abi, functionName: "allowance", args: [account, factory] });
         if (allowance < devBuy) {
           setStep(`Approve ${pair.symbol} in wallet…`);
-          await confirm(await writeContractAsync({ address: pair.address, abi: erc20Abi, functionName: "approve", args: [ADDR.factory, maxUint256], chainId: chain.id }));
+          await confirm(await writeContractAsync({ address: pair.address, abi: erc20Abi, functionName: "approve", args: [factory, maxUint256], chainId: lchain.id }), lchain.id);
         }
       }
       setStep("Finding your address…");
       const tokenName = name.trim();
       const tokenSymbol = symbol.toUpperCase();
       const initHash = await client.readContract({
-        address: ADDR.factory, abi: launchFactoryAbi, functionName: "tokenInitCodeHash",
+        address: factory, abi: launchFactoryAbi, functionName: "tokenInitCodeHash",
         args: [tokenName, tokenSymbol, tier, pair.address, alloc.holders > 0],
       });
       const salt = await mineSalt(account, initHash);
       setStep("Confirm in wallet…");
       const hash = await writeContractAsync({
-        address: ADDR.factory,
+        address: factory,
         abi: launchFactoryAbi,
         functionName: "launch",
         args: [
@@ -250,12 +270,13 @@ export default function LaunchPage() {
           },
         ],
         value: native ? devBuy : 0n,
-        chainId: chain.id,
+        chainId: lchain.id,
       });
       setStep("Launching…");
-      const receipt = await confirm(hash);
+      const receipt = await confirm(hash, lchain.id);
       const [ev] = parseEventLogs({ abi: launchFactoryAbi, logs: receipt.logs, eventName: "TokenLaunched" });
-      router.push(`/token/?a=${ev.args.token}`);
+      if (ely) location.href = `https://terminal.keelfun.app/pair/?n=elysium&t=${ev.args.token}`;
+      else router.push(`/token/?a=${ev.args.token}`);
     } catch (err) {
       setError(errMsg(err));
       setStep(null);
@@ -265,7 +286,13 @@ export default function LaunchPage() {
 
   const [devBuy, setDevBuy] = useState(false);
   const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>("/stats"), refetchInterval: 60_000 });
-  const ethUsd = stats.data?.ethUsd ?? 0;
+  const elyStats = useQuery({
+    queryKey: ["stats", "elysium"],
+    queryFn: async () => (await fetch(`${ELYSIUM_LAUNCH.api}/stats`)).json() as Promise<Stats>,
+    enabled: ely,
+    refetchInterval: 60_000,
+  });
+  const ethUsd = (ely ? elyStats.data?.ethUsd : stats.data?.ethUsd) ?? 0;
   const supply = SUPPLY_TIERS[tier];
   const cap = launchCap(pair);
   const startPriceEth = cap / supply;
@@ -276,7 +303,15 @@ export default function LaunchPage() {
   return (
     <div className="mx-auto max-w-7xl pt-8 sm:pt-12">
       <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Launch a token</h1>
-      <p className="mt-2 text-sm text-muted sm:text-base">Mint a fixed-supply token and seed its locked Uniswap v4 pool on {chain.name} in one transaction.</p>
+      <p className="mt-2 text-sm text-muted sm:text-base">Mint a fixed-supply token and seed its locked Uniswap v4 pool on {lchain.name} in one transaction.</p>
+      <div className="mt-5 inline-flex rounded-2xl border border-line bg-panel p-1" role="tablist" aria-label="Network">
+        {(["base", "elysium"] as const).map((n) => (
+          <button key={n} type="button" role="tab" aria-selected={lnet === n} onClick={() => pickNet(n)} className={`flex h-9 items-center gap-2 rounded-xl px-4 text-sm font-medium transition-colors ${lnet === n ? "bg-accent/15 text-fg" : "text-muted hover:text-fg"}`}>
+            <img src={NETS[n].logo} alt="" className="h-4 w-4 rounded-full" />
+            {NETS[n].label}
+          </button>
+        ))}
+      </div>
 
       <form onSubmit={submit} className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_480px]">
         <div className="min-w-0 space-y-10">
@@ -304,7 +339,7 @@ export default function LaunchPage() {
                 </div>
                 <Field label="Paired asset *" hint="Uniswap v4" group>
                   <div className="grid grid-cols-3 gap-2">
-                    {PAIRS.slice(0, 3).map((pr, i) => (
+                    {pairs.slice(0, 3).map((pr, i) => (
                       <button
                         key={pr.symbol}
                         type="button"
@@ -321,6 +356,8 @@ export default function LaunchPage() {
                       </button>
                     ))}
                   </div>
+                  {!ely && (
+                    <>
                   <button
                     type="button"
                     onClick={() => setPicker(true)}
@@ -347,6 +384,8 @@ export default function LaunchPage() {
                         setPicker(false);
                       }}
                     />
+                  )}
+                    </>
                   )}
                 </Field>
                 <details className="group rounded-2xl border border-line bg-panel" open>

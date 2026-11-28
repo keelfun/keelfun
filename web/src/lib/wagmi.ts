@@ -3,7 +3,7 @@ import { injected } from "@wagmi/core";
 import { walletConnect } from "@wagmi/connectors/walletConnect";
 import { coinbaseWallet } from "@wagmi/connectors/coinbaseWallet";
 import { arbitrum, linea, mainnet, optimism } from "viem/chains";
-import { BRAND, chain, RPC_URL, WC_PROJECT_ID } from "./config";
+import { BRAND, chain, elysium, RPC_URL, WC_PROJECT_ID } from "./config";
 
 export const BASE_RPCS = ["https://base-rpc.publicnode.com", "https://base.drpc.org", "https://gateway.tenderly.co/public/base", "https://base.llamarpc.com"];
 
@@ -30,9 +30,9 @@ if (WC_PROJECT_ID) {
 }
 
 export const wagmiConfig = createConfig({
-  chains: [chain, ...BRIDGE_CHAINS],
+  chains: [chain, ...BRIDGE_CHAINS, elysium],
   connectors,
-  transports: { ...Object.fromEntries(BRIDGE_CHAINS.map((c) => [c.id, http()])), [chain.id]: chain.id === 8453 ? fallback([...BASE_RPCS.map((u) => http(u)), http(RPC_URL)]) : http(RPC_URL) } as Record<number, Transport>,
+  transports: { ...Object.fromEntries(BRIDGE_CHAINS.map((c) => [c.id, http()])), [elysium.id]: http(), [chain.id]: chain.id === 8453 ? fallback([...BASE_RPCS.map((u) => http(u)), http(RPC_URL)]) : http(RPC_URL) } as Record<number, Transport>,
   ssr: true,
 });
 

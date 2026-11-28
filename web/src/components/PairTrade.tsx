@@ -13,7 +13,8 @@ import { fmtCompact, fmtPrice, fmtUsd, shortAddr, timeAgo } from "@/lib/format";
 import { useSet } from "@/lib/sets";
 import { errMsg } from "@/lib/tx";
 import { useVault } from "@/lib/vault";
-import { explorerAddr, explorerTx, normAddr, type Net } from "@/lib/net";
+import type { wagmiConfig } from "@/lib/wagmi";
+import { evmChainId, explorerAddr, explorerTx, NETS, normAddr, type Net } from "@/lib/net";
 import { splBalance, useSol } from "@/lib/sol";
 
 type Sec = Record<string, any>;
@@ -21,7 +22,7 @@ export function useSecurity(token?: string, net: Net = "base") {
   return useQuery({
     queryKey: ["goplus", net, token],
     queryFn: async () => {
-      const path = net === "solana" ? "solana/token_security" : `token_security/${net === "eth" ? 1 : chain.id}`;
+      const path = net === "solana" ? "solana/token_security" : `token_security/${net === "base" ? chain.id : evmChainId(net)}`;
       const r = await fetch(`https://api.gopluslabs.io/api/v1/${path}?contract_addresses=${token}`);
       const j = await r.json();
       const res = j.result ?? {};
@@ -29,7 +30,7 @@ export function useSecurity(token?: string, net: Net = "base") {
       if (v && net === "solana") v.holders = ((v.holders ?? []) as any[]).map((h) => ({ ...h, address: h.address ?? h.account }));
       return v;
     },
-    enabled: !!token,
+    enabled: !!token && net !== "elysium",
     staleTime: 300_000,
     retry: 1,
   });
@@ -125,7 +126,7 @@ function usePosition(p: PoolDetail) {
   const ws = evm ? (v.data?.wallets ?? []) : [];
   const a = normAddr(p.token.address);
   const bal = useReadContracts({
-    contracts: ws.map((w) => ({ address: p.token.address as `0x${string}`, abi: erc20Abi, functionName: "balanceOf", args: [w.address], chainId: p.net === "eth" ? 1 : chain.id }) as const),
+    contracts: ws.map((w) => ({ address: p.token.address as `0x${string}`, abi: erc20Abi, functionName: "balanceOf", args: [w.address], chainId: (p.net === "base" ? chain.id : evmChainId(p.net)) as (typeof wagmiConfig)["chains"][number]["id"] }) as const),
     query: { enabled: ws.length > 0, refetchInterval: 15000 },
   });
   const spl = useQuery({ queryKey: ["spl", sol.address, p.token.address], queryFn: () => splBalance(sol.address!, p.token.address), enabled: !evm && !!sol.address, refetchInterval: 15000 });
@@ -185,7 +186,7 @@ export function TradePanel({ p }: { p: PoolDetail }) {
           </button>
           {s && s !== "busy" && s !== "ok" && <p className="text-xs text-down">{s}</p>}
           <p className="text-[11px] text-dim">
-            {p.net !== "base" && <>Paid with ETH on Base, delivered on {p.net === "eth" ? "Ethereum" : "Solana"} through Relay. </>}
+            {p.net !== "base" && <>Paid with ETH on Base, delivered on {NETS[p.net].label} through Relay. </>}
             {v.data ? `From your P${prefs.active + 1} trading wallets, no popup.` : <>From your connected wallet. <Link href="/wallets/" className="text-accent-fg hover:underline">Set up trading wallets</Link> for one-click buys.</>}
           </p>
         </>

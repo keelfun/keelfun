@@ -176,7 +176,7 @@ function PairView() {
             </details>
           )}
           <p className="text-[11px] leading-relaxed text-dim">
-            {net === "base" ? "Swaps route through Relay at the best price on Base." : net === "eth" ? "Buys route through Relay from Base ETH to Ethereum. Sells need a little ETH on Ethereum for gas." : "Buys route through Relay from Base ETH to your Solana address. Sells go to SOL through Jupiter."}{" "}
+            {net === "base" ? "Swaps route through Relay at the best price on Base." : net !== "solana" ? `Buys route through Relay from Base ETH to ${NETS[net].label}. Sells need a little ${NETS[net].gas} on ${NETS[net].label} for gas.` : "Buys route through Relay from Base ETH to your Solana address. Sells go to SOL through Jupiter."}{" "}
             Anyone can create a token, including copies of real names, so check the contract first.
           </p>
         </aside>
