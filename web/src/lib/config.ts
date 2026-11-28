@@ -106,8 +106,13 @@ export const ELYSIUM_LAUNCH = {
   router: (process.env.NEXT_PUBLIC_ELYSIUM_ROUTER || "0x7c3Afc67Ce06C2bBFEfB580243F6aD01948C0473") as Address,
   api: (process.env.NEXT_PUBLIC_ELYSIUM_API_URL || "https://api-elysium.keelfun.app").replace(/\/$/, ""),
 };
-export function pairInfo(address?: string | null): PairInfo {
-  return PAIRS.find((p) => p.address.toLowerCase() === (address ?? zero).toLowerCase()) ?? PAIRS[0];
+export function pairInfo(address?: string | null, net?: string): PairInfo {
+  const list = net === "elysium" ? ELYSIUM_PAIRS : PAIRS;
+  return list.find((p) => p.address.toLowerCase() === (address ?? zero).toLowerCase()) ?? list[0];
+}
+/** Elysium launches trade on the terminal pair page; Base launches have a full token page. */
+export function tokenHref(t: { address: string; net?: string }) {
+  return t.net === "elysium" ? `https://terminal.keelfun.app/pair/?n=elysium&t=${t.address}` : `/token/?a=${t.address}`;
 }
 /** Opening market cap in pair units (same for every supply tier). */
 export function launchCap(p: PairInfo) {

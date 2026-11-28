@@ -1,8 +1,9 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { API_URL } from "./config";
+import { API_URL, ELYSIUM_LAUNCH } from "./config";
 
 export type Token = {
+  net?: "base" | "elysium";
   address: `0x${string}`;
   name: string;
   symbol: string;
@@ -91,17 +92,66 @@ const live = { refetchInterval: 4000, staleTime: 2000 };
 
 export const useStats = () => useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>("/stats"), ...live });
 
-export const useTokens = (sort: string, q = "", pair = "") =>
+type TokenList = { tokens: Token[]; ethUsd: number };
+const SORT_KEY: Record<string, (t: Token) => number> = {
+  new: (t) => t.createdAt,
+  top: (t) => t.fdvUsd,
+  volume: (t) => t.volume24hUsd,
+  trending: (t) => t.volume24hUsd,
+  active: (t) => t.createdAt,
+};
+
+/** Re-expresses an Elysium token's HYPE-denominated "*Eth" fields in ETH so it sorts and renders next to Base tokens. */
+function toEthUnits(t: Token, k: number): Token {
+  const o: Record<string, unknown> = { ...t, net: "elysium" };
+  for (const [key, v] of Object.entries(t)) if (key.endsWith("Eth") && typeof v === "number") o[key] = v * k;
+  return o as Token;
+}
+
+async function elysiumTokens(sort: string, q: string, ethUsd: number): Promise<Token[]> {
+  try {
+    const r = await fetch(`${ELYSIUM_LAUNCH.api}/tokens?sort=${sort}&q=${encodeURIComponent(q)}&limit=60`);
+    if (!r.ok) return [];
+    const j = (await r.json()) as TokenList;
+    const k = ethUsd > 0 ? j.ethUsd / ethUsd : 0;
+    return j.tokens.map((t) => toEthUnits(t, k));
+  } catch {
+    return [];
+  }
+}
+
+/** `withElysium` merges Elysium launches into the list (display only; they trade on the terminal). */
+export const useTokens = (sort: string, q = "", pair = "", withElysium = false) =>
   useQuery({
-    queryKey: ["tokens", sort, q, pair],
-    queryFn: () => api<{ tokens: Token[]; ethUsd: number }>(`/tokens?sort=${sort}&q=${encodeURIComponent(q)}&limit=60${pair ? `&pair=${pair}` : ""}`),
+    queryKey: ["tokens", sort, q, pair, withElysium],
+    queryFn: async () => {
+      const [b, ely] = await Promise.all([
+        api<TokenList>(`/tokens?sort=${sort}&q=${encodeURIComponent(q)}&limit=60${pair ? `&pair=${pair}` : ""}`),
+        pair || !withElysium ? Promise.resolve(null) : fetch(`${ELYSIUM_LAUNCH.api}/stats`).then((r) => (r.ok ? (r.json() as Promise<Stats>) : null)).catch(() => null),
+      ]);
+      if (!ely?.tokens) return b;
+      const extra = await elysiumTokens(sort, q, b.ethUsd);
+      const key = SORT_KEY[sort] ?? SORT_KEY.trending;
+      const tokens = [...b.tokens, ...extra].sort((x, y) => (key(y) || 0) - (key(x) || 0));
+      return { ...b, tokens: tokens.slice(0, 60) };
+    },
     ...live,
   });
 
 export const useToken = (address?: string) =>
   useQuery({
     queryKey: ["token", address],
-    queryFn: () => api<{ token: Token; ethUsd: number }>(`/tokens/${address}`),
+    queryFn: async () => {
+      try {
+        return await api<{ token: Token; ethUsd: number }>(`/tokens/${address}`);
+      } catch (e) {
+        if (!/not found/.test(String(e))) throw e;
+        const r = await fetch(`${ELYSIUM_LAUNCH.api}/tokens/${address}`).catch(() => null);
+        if (!r?.ok) throw e;
+        const j = (await r.json()) as { token: Token; ethUsd: number };
+        return { ...j, token: { ...j.token, net: "elysium" as const } };
+      }
+    },
     enabled: !!address,
     retry: (n, e) => n < 30 && /not found/.test(String(e)), // freshly launched token may not be indexed yet
     retryDelay: 1500,

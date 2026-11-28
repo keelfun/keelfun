@@ -2,17 +2,18 @@
 import Link from "next/link";
 import type { Token } from "@/lib/api";
 import { fmtCompact, fmtPct, fmtValue, shortAddr, timeAgo } from "@/lib/format";
-import { pairInfo } from "@/lib/config";
+import { pairInfo, tokenHref } from "@/lib/config";
+import { NETS } from "@/lib/net";
 import { TokenAvatar } from "./TokenAvatar";
 import { OfficialBadge } from "./Official";
 
 export function TokenCard({ t, ethUsd, i = 0 }: { t: Token; ethUsd: number; i?: number }) {
   const up = t.change24h >= 0;
-  const pair = pairInfo(t.pair);
+  const pair = pairInfo(t.pair, t.net);
   const fdv = fmtValue(t.fdvEth, ethUsd);
   return (
     <Link
-      href={`/token/?a=${t.address}`}
+      href={tokenHref(t)}
       style={{ animationDelay: `${Math.min(i, 12) * 50}ms` }}
       onMouseMove={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
@@ -31,6 +32,7 @@ export function TokenCard({ t, ethUsd, i = 0 }: { t: Token; ethUsd: number; i?: 
           <div className="flex items-center gap-2">
             <p className="truncate font-semibold">{t.name}</p>
             <OfficialBadge address={t.address} />
+            {t.net === "elysium" && <img src={NETS.elysium.logo} alt="Elysium" title="Elysium" className="h-4 w-4 rounded-full" />}
             <span className="rounded bg-accent/15 px-1.5 py-0.5 font-mono text-[10px] font-medium text-accent-fg">{t.buyBps / 100}/{t.sellBps / 100}%</span>
           </div>
           <p className="font-mono text-xs text-muted">

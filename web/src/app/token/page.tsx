@@ -8,7 +8,7 @@ import { FeesCard } from "@/components/FeesCard";
 import { TradePanel } from "@/components/TradePanel";
 import { keelMeta, QuickSell } from "@/components/QuickBuy";
 import { useFees, useHolders, useToken, useTrades, type FeeEvent, type Token } from "@/lib/api";
-import { EXPLORER, pairInfo } from "@/lib/config";
+import { EXPLORER, pairInfo, tokenHref } from "@/lib/config";
 import { fmtCompact, fmtEth, fmtPct, fmtPrice, fmtValue, shortAddr, timeAgo } from "@/lib/format";
 import { OfficialBadge } from "@/components/Official";
 
@@ -283,6 +283,10 @@ function TokenView() {
     return <p className="py-20 text-center text-sm text-muted">Loading token… freshly launched tokens show up within a few seconds.</p>;
   if (error || !data) return <p className="py-20 text-center text-sm text-down">Token not found.</p>;
   const t = data.token;
+  if (t.net === "elysium") {
+    location.replace(tokenHref(t));
+    return <p className="py-20 text-center text-sm text-muted">Opening Elysium pair…</p>;
+  }
   return <TokenBody t={t} ethUsd={data.ethUsd} />;
 }
 

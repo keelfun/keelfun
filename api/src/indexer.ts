@@ -694,7 +694,7 @@ export class Indexer extends DurableObject<Env> {
       .exec("SELECT f.token, f.amount, f.tokens, f.ts, f.tx, t.symbol, t.image, t.pair FROM fee_events f JOIN tokens t ON t.address = f.token WHERE f.kind = 'burn' ORDER BY f.block DESC LIMIT 30")
       .toArray()
       .map((r) => ({
-        token: r.token, symbol: r.symbol, image: r.image, pairSymbol: pairOf(r.pair).symbol, amount: Number(r.amount),
+        token: r.token, symbol: r.symbol, image: r.image, pairSymbol: this.pairSymbol(r.pair), amount: Number(r.amount),
         eth: Number(r.amount) * this.pairEth(r.pair), tokens: Number(r.tokens), ts: Number(r.ts), tx: r.tx,
       }));
     return {
@@ -743,6 +743,11 @@ export class Indexer extends DurableObject<Env> {
     return { tokens: rows.map((r) => this.formatToken(r)), ethUsd: this.ethUsd() };
   }
 
+  /** The zero-address pair is the chain's native asset (ETH on Base, HYPE on Elysium). */
+  private pairSymbol(pair: unknown) {
+    return lc(String(pair ?? ZERO)) === ZERO ? this.env.NATIVE_SYMBOL || "ETH" : pairOf(pair).symbol;
+  }
+
   private formatToken(r: Row) {
     const usd = this.ethUsd();
     const k = this.pairEth(r.pair);
@@ -773,7 +778,7 @@ export class Indexer extends DurableObject<Env> {
       supply,
       feeBps: Number(r.fee_bps),
       pair: String(r.pair ?? ZERO),
-      pairSymbol: pair.symbol,
+      pairSymbol: this.pairSymbol(r.pair),
       pairDecimals: pair.decimals,
       pairEth: k,
       priceInPair: pairPrice,

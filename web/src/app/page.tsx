@@ -6,7 +6,8 @@ import { TokenCard } from "@/components/TokenCard";
 import { HeroChart } from "@/components/HeroChart";
 import { PairTicker } from "@/components/PairTicker";
 import { useStats, useTokens } from "@/lib/api";
-import { BRAND, chain, DEPLOYED, PAIRS, pairInfo } from "@/lib/config";
+import { BRAND, chain, DEPLOYED, PAIRS, pairInfo, tokenHref } from "@/lib/config";
+import { NETS } from "@/lib/net";
 import { PairLogo, PairPicker } from "@/components/PairPicker";
 import { TokenAvatar } from "@/components/TokenAvatar";
 import { fmtCompact, fmtPct, fmtValue, timeAgo } from "@/lib/format";
@@ -30,7 +31,7 @@ export default function Home() {
     const t = setTimeout(() => setQ(input.trim()), 300);
     return () => clearTimeout(t);
   }, [input]);
-  const { data, isLoading, error } = useTokens(sort, q, pairIdx >= 0 ? PAIRS[pairIdx].address.toLowerCase() : "");
+  const { data, isLoading, error } = useTokens(sort, q, pairIdx >= 0 ? PAIRS[pairIdx].address.toLowerCase() : "", true);
   const { data: stats } = useStats();
   const tokens = pinOfficial(data?.tokens, (t) => t.address) ?? [];
   const ethUsd = data?.ethUsd ?? stats?.ethUsd ?? 0;
@@ -169,14 +170,14 @@ export default function Home() {
               </thead>
               <tbody>
                 {tokens.map((t) => {
-                  const p = pairInfo(t.pair);
+                  const p = pairInfo(t.pair, t.net);
                   return (
                     <tr key={t.address} className="anim-rise border-b border-line/60 last:border-0 hover:bg-panel-2">
                       <td className="px-4 py-3">
-                        <Link href={`/token/?a=${t.address}`} className="flex items-center gap-3">
+                        <Link href={tokenHref(t)} className="flex items-center gap-3">
                           <TokenAvatar src={t.image} symbol={t.symbol} />
                           <span className="min-w-0">
-                            <span className="flex items-center gap-1.5 truncate font-medium">{t.name}<OfficialBadge address={t.address} /></span>
+                            <span className="flex items-center gap-1.5 truncate font-medium">{t.name}<OfficialBadge address={t.address} />{t.net === "elysium" && <img src={NETS.elysium.logo} alt="Elysium" title="Elysium" className="h-3.5 w-3.5 rounded-full" />}</span>
                             <span className="block text-xs text-muted">${t.symbol}</span>
                           </span>
                         </Link>
