@@ -136,6 +136,20 @@ const PAIRS: Record<string, { symbol: string; decimals: number; tick: number }> 
   "0xb20000000000000000000019f6e7c675b73c2e4d": { symbol: "CRCLC", decimals: 8, tick: 395400 },
   "0xb2000000000000000000008fde21a1f5c69fec0b": { symbol: "WDCC", decimals: 8, tick: 412600 },
 };
+/** Elysium (chain 99901) launch pairs; priced from DexScreener's elysium feed. */
+const ELYSIUM_PAIRS: Record<string, { symbol: string; decimals: number; tick: number }> = {
+  "0x063f7cc5339f92a5fd7baf3d22233044fda1f327": { symbol: "MONTRA", decimals: 18, tick: 85200 },
+  "0xe45a355d9e9cad2ad85f2d03e3ee3102a036acf0": { symbol: "KNTQ", decimals: 18, tick: 109600 },
+  "0x437c847644ff22cbcf0ea56896aa25504aad93b4": { symbol: "wSPYx", decimals: 18, tick: 192200 },
+  "0x9039ebd84ee2a0e198eb265e692390762995872c": { symbol: "wQQQx", decimals: 18, tick: 191000 },
+  "0x11265018bf2d5a99fb71efae73ad670203c1df44": { symbol: "wNVDAx", decimals: 18, tick: 176200 },
+  "0x7559191f12413d122493fe43de6d0b4544c6579f": { symbol: "EQTSLA", decimals: 8, tick: 416400 },
+  "0x8264c91cedfe6cc078116083d5a3e198c16b1898": { symbol: "EQSPCX", decimals: 8, tick: 405400 },
+  "0x529f5b123d6782f0a09f59587bc87d86adc65652": { symbol: "EQANT", decimals: 8, tick: 401600 },
+  "0xc4be5f25dfaa81ed188db01fee37e2ed4163c8d5": { symbol: "NVDA3L", decimals: 18, tick: 116200 },
+  "0xc03449cd7633b2fbe33c3b9ab49e7420f32b0b83": { symbol: "ANT3L", decimals: 18, tick: 121400 },
+};
+Object.assign(PAIRS, ELYSIUM_PAIRS);
 const pairOf = (a: unknown) => PAIRS[lc(String(a ?? ZERO))] ?? PAIRS[ZERO];
 const wei = (v: bigint) => Number(v) / 1e18;
 const lc = (s: string) => s.toLowerCase();
@@ -220,7 +234,7 @@ export class Indexer extends DurableObject<Env> {
   /** Opening price in pair units per token. */
   private startPriceFor(supply: number, pair: unknown = ZERO) {
     const p = pairOf(pair);
-    const tick = p.tick + TICKS_PER_10X * Math.round(Math.log10(supply / BASE_SUPPLY));
+    const tick = (lc(String(pair ?? ZERO)) === ZERO ? this.startTick : p.tick) + TICKS_PER_10X * Math.round(Math.log10(supply / BASE_SUPPLY));
     return Math.pow(1.0001, -tick) * 10 ** (18 - p.decimals);
   }
 
@@ -333,24 +347,27 @@ export class Indexer extends DurableObject<Env> {
     } catch (e) {
       console.error("eth price", e);
     }
-    if ((this.env.NATIVE_SYMBOL || "ETH") !== "ETH") return;
-    const stocks = Object.keys(PAIRS).filter((a) => !["ETH", "USDC", "cbBTC"].includes(PAIRS[a].symbol));
+    const net: string | null = (this.env.NATIVE_SYMBOL || "ETH") === "ETH" ? "base" : this.env.CHAIN_ID === "99901" ? "elysium" : null;
+    if (!net) return;
+    const stocks = Object.keys(net === "elysium" ? ELYSIUM_PAIRS : PAIRS).filter(
+      (a) => (net === "elysium" || !(a in ELYSIUM_PAIRS)) && !["ETH", "USDC", "cbBTC"].includes(PAIRS[a].symbol),
+    );
     for (let i = 0; i < stocks.length; i += 30) {
       try {
         const chunk = stocks.slice(i, i + 30);
-        const j = { pairs: (await get(`https://api.dexscreener.com/tokens/v1/base/${chunk.join(",")}`)) as {
-          chainId: string; baseToken: { address: string }; priceUsd?: string; liquidity?: { usd?: number } }[] };
+        type DsPair = { chainId: string; baseToken: { address: string }; priceUsd?: string; liquidity?: { usd?: number } };
+        const j: { pairs?: DsPair[] } = { pairs: (await get(`https://api.dexscreener.com/tokens/v1/${net}/${chunk.join(",")}`)) as DsPair[] };
         const best = new Map<string, { px: number; liq: number }>();
         for (const pr of j.pairs ?? []) {
           const a = lc(pr.baseToken.address);
           const liq = pr.liquidity?.usd ?? 0;
-          if (pr.chainId !== "base" || !chunk.includes(a) || !(Number(pr.priceUsd) > 0)) continue;
+          if (pr.chainId !== net || !chunk.includes(a) || !(Number(pr.priceUsd) > 0)) continue;
           if (!best.has(a) || best.get(a)!.liq < liq) best.set(a, { px: Number(pr.priceUsd), liq });
         }
         for (const [a, v] of best) this.setMeta(`px_${a}`, String(v.px));
         const miss = chunk.filter((a) => !best.has(a));
         if (miss.length) {
-          const g = (await get(`https://api.geckoterminal.com/api/v2/simple/networks/base/token_price/${miss.join(",")}`)) as {
+          const g = (await get(`https://api.geckoterminal.com/api/v2/simple/networks/${net}/token_price/${miss.join(",")}`)) as {
             data?: { attributes?: { token_prices?: Record<string, string> } };
           };
           for (const [a, v] of Object.entries(g.data?.attributes?.token_prices ?? {})) if (Number(v) > 0) this.setMeta(`px_${lc(a)}`, String(Number(v)));

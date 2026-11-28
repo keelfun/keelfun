@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAccount, useBalance, usePublicClient, useWriteContract } from "wagmi";
 import { launchFactoryAbi } from "@/lib/abis";
 import { api, saveMetadata, uploadImage, type Stats } from "@/lib/api";
-import { ADDR, chain, DEPLOYED, elysium, ELYSIUM_LAUNCH, HYPE_PAIR, launchCap, PAIRS, platformBpsFor, SUPPLY_TIERS } from "@/lib/config";
+import { ADDR, chain, DEPLOYED, elysium, ELYSIUM_LAUNCH, ELYSIUM_PAIRS, HYPE_PAIR, launchCap, PAIRS, platformBpsFor, SUPPLY_TIERS } from "@/lib/config";
 import { NETS } from "@/lib/net";
 import { fmtEth, fmtPrice, fmtUsd } from "@/lib/format";
 import { PairLogo, PairPicker, shortName } from "@/components/PairPicker";
@@ -88,7 +88,7 @@ export default function LaunchPage() {
   const ely = lnet === "elysium";
   const lchain = ely ? elysium : chain;
   const factory = ely ? ELYSIUM_LAUNCH.factory : ADDR.factory;
-  const pairs = ely ? [HYPE_PAIR] : PAIRS;
+  const pairs = ely ? ELYSIUM_PAIRS : PAIRS;
   const { data: bal } = useBalance({ address, chainId: lchain.id });
   const ensureWallet = useEnsureWallet();
   const confirm = useConfirm();
@@ -356,8 +356,6 @@ export default function LaunchPage() {
                       </button>
                     ))}
                   </div>
-                  {!ely && (
-                    <>
                   <button
                     type="button"
                     onClick={() => setPicker(true)}
@@ -370,13 +368,13 @@ export default function LaunchPage() {
                         <span className="min-w-0 truncate text-dim">{shortName(pair)}</span>
                       </>
                     ) : (
-                      <span className="min-w-0 truncate">Stocks, crypto &amp; Base memes ({PAIRS.length - 3})</span>
+                      <span className="min-w-0 truncate">{ely ? "Stocks, indexes & leveraged" : "Stocks, crypto & Base memes"} ({pairs.length - 3})</span>
                     )}
                     <span className="ml-auto shrink-0 text-dim">▾</span>
                   </button>
                   {picker && (
                     <PairPicker
-                      pairs={PAIRS.slice(3).map((p, k) => ({ p, i: k + 3 }))}
+                      pairs={pairs.slice(3).map((p, k) => ({ p, i: k + 3 }))}
                       onClose={() => setPicker(false)}
                       onPick={(i) => {
                         setPairIdx(i);
@@ -384,8 +382,6 @@ export default function LaunchPage() {
                         setPicker(false);
                       }}
                     />
-                  )}
-                    </>
                   )}
                 </Field>
                 <details className="group rounded-2xl border border-line bg-panel" open>

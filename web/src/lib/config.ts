@@ -87,6 +87,19 @@ export const PAIRS: PairInfo[] = [
 ];
 /** Elysium launchpad: same contracts, paired with native HYPE (~$3.3k opening cap at HYPE ≈ $63). */
 export const HYPE_PAIR: PairInfo = { address: zero as Address, symbol: "HYPE", name: "Hyperliquid", decimals: 18, tick: 167_600, logo: "https://coin-images.coingecko.com/coins/images/50882/large/hyperliquid.jpg", presets: ["0.1", "0.5", "1", "5"] };
+export const ELYSIUM_PAIRS: PairInfo[] = [
+  HYPE_PAIR,
+  { address: "0x063f7cc5339f92a5fd7baf3d22233044fda1f327" as Address, symbol: "MONTRA", name: "Montra", decimals: 18, tick: 85200, logo: "/pairs/elysium/MONTRA.png", presets: ["100", "500", "1000", "5000"], usd: 0.01647 },
+  { address: "0xe45a355d9e9cad2ad85f2d03e3ee3102a036acf0" as Address, symbol: "KNTQ", name: "Kinetiq", decimals: 18, tick: 109600, logo: "/pairs/elysium/KNTQ.svg", presets: ["10", "50", "100", "500"], usd: 0.18813 },
+  { address: "0x437c847644ff22cbcf0ea56896aa25504aad93b4" as Address, symbol: "wSPYx", name: "S&P 500 ETF (xStock)", decimals: 18, tick: 192200, logo: "/pairs/elysium/wSPYx.svg", presets: ["0.1", "0.5", "1", "5"], stock: true, usd: 734.495 },
+  { address: "0x9039ebd84ee2a0e198eb265e692390762995872c" as Address, symbol: "wQQQx", name: "Nasdaq-100 ETF (xStock)", decimals: 18, tick: 191000, logo: "/pairs/elysium/wQQQx.png", presets: ["0.1", "0.5", "1", "5"], stock: true, usd: 649.235 },
+  { address: "0x11265018bf2d5a99fb71efae73ad670203c1df44" as Address, symbol: "wNVDAx", name: "NVIDIA (xStock)", decimals: 18, tick: 176200, logo: "/pairs/elysium/wNVDAx.svg", presets: ["0.1", "0.5", "1", "5"], stock: true, usd: 147.89 },
+  { address: "0x7559191f12413d122493fe43de6d0b4544c6579f" as Address, symbol: "EQTSLA", name: "Tesla (EQX)", decimals: 8, tick: 416400, logo: "/pairs/elysium/EQTSLA.svg", presets: ["0.1", "0.5", "1", "5"], stock: true, usd: 398.735 },
+  { address: "0x8264c91cedfe6cc078116083d5a3e198c16b1898" as Address, symbol: "EQSPCX", name: "SpaceX (EQX)", decimals: 8, tick: 405400, logo: "/pairs/elysium/EQSPCX.svg", presets: ["0.1", "0.5", "1", "5"], stock: true, usd: 131.955 },
+  { address: "0x529f5b123d6782f0a09f59587bc87d86adc65652" as Address, symbol: "EQANT", name: "Anthropic (EQX)", decimals: 8, tick: 401600, logo: "/pairs/elysium/EQANT.svg", presets: ["0.1", "0.5", "1", "5"], stock: true, usd: 91.4465 },
+  { address: "0xc4be5f25dfaa81ed188db01fee37e2ed4163c8d5" as Address, symbol: "NVDA3L", name: "NVIDIA 3x Long", decimals: 18, tick: 116200, logo: "/pairs/elysium/NVDA3L.svg", presets: ["10", "50", "100", "500"], stock: true, usd: 0.3657 },
+  { address: "0xc03449cd7633b2fbe33c3b9ab49e7420f32b0b83" as Address, symbol: "ANT3L", name: "Anthropic 3x Long", decimals: 18, tick: 121400, logo: "/pairs/elysium/ANT3L.svg", presets: ["10", "50", "100", "500"], stock: true, usd: 0.6208 },
+];
 export const ELYSIUM_LAUNCH = {
   factory: (process.env.NEXT_PUBLIC_ELYSIUM_FACTORY || "0x736dE2DbC4468F8224c63a11355980fB33949387") as Address,
   hook: (process.env.NEXT_PUBLIC_ELYSIUM_HOOK || "0x8757BDA5782b3E4B3d7AFb9287E920801758a8cc") as Address,
